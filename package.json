@@ -1,0 +1,32 @@
+{
+  "name": "earthtone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "update": "node scripts/update.mjs",
+    "train": "node training/train.mjs",
+    "start": "node scripts/serve.mjs",
+    "backfill": "node scripts/backfill.mjs",
+    "agreement": "node training/agreement.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
+    "@mediapipe/tasks-vision": "^1.4.0",
+    "d3-geo": "^3.1.2",
+    "earcut": "^3.2.4",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "i18n-iso-countries": "^7.14.0",
+    "mediabunny": "^1.66.8",
+    "polygon-clipping": "^0.15.7",
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "topojson-simplify": "^3.0.3",
+    "world-atlas": "^2.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+.models/
+data/
+.env
+public/data.json
+public/vendor/
+.DS_Store
+public/history.json
+public/leads.json
+public/links.json
+public/stories.json
+public/blind.json
+public/radio.json
+public/warnings.json
+public/search.*
+public/today.*
