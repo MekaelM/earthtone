@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#06070f">
+<meta name="description" content="A 3D globe coloured by how calm or tense today's news is in every country, refreshed every 15 minutes.">
+<title>Earthtone: the mood of the world's news</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2335c9ff' d='M2 6h11v20H2z'/%3E%3Cpath fill='%23b763ff' d='M15 6h7v20h-7z'/%3E%3Cpath fill='%23ff4f8b' d='M24 6h5v20h-5z'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="vendor/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div>
+    <h1 aria-label="Earthtone"><span aria-hidden="true"><i>E</i><i>a</i><i>r</i><i>t</i><i>h</i><i>t</i><i>o</i><i>n</i><i>e</i></span></h1>
+    <p>The mood of today’s news, country by country</p>
+  </div>
+  <div class="bar-side">
+    <div class="nav">
+      <nav class="modes" aria-label="Views">
+        <button type="button" data-mode-to="live" aria-pressed="true">Live</button>
+        <button type="button" data-mode-to="mine" aria-pressed="false">My places</button>
+        <button type="button" data-mode-to="blind" aria-pressed="false">Blind spots</button>
+        <button type="button" data-mode-to="stories" aria-pressed="false">Stories</button>
+        <button type="button" data-mode-to="ask" aria-pressed="false">Ask</button>
+      </nav>
+      <button class="more" id="more" type="button" popovertarget="menu">More</button>
+    </div>
+    <div class="tuned" id="tuned" hidden><span><b id="tunedName"></b><i id="tunedPlace"></i></span><button type="button" id="tunedStop">Stop</button></div>
+    <button class="btn" id="home" type="button" hidden>Whole world</button>
+    <div class="menu" id="menu" popover>
+      <button type="button" data-mode-to="time" aria-pressed="false">Time machine</button>
+      <button type="button" data-mode-to="warnings" aria-pressed="false">Warnings</button>
+      <button id="clipOpen" type="button">Today’s video</button>
+      <hr>
+      <button id="spin" type="button">Pause spin</button>
+      <label class="pace">Spin speed <input id="pace" type="range" min="0" max="100" value="30"></label>
+      <button id="routes" type="button" aria-pressed="true">Hide routes</button>
+      <button id="handToggle" type="button" hidden>Hand control</button>
+      <hr>
+      <button id="how" type="button">How it works</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="stage" id="stage" aria-label="Globe">
+    <canvas id="globe" aria-hidden="true"></canvas>
+    <svg class="rim" id="rim" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+    <div class="tag" id="tag" hidden></div>
+    <div class="cam" id="cam" hidden>
+      <div><video id="camVideo" muted playsinline></video><canvas id="camSketch" width="320" height="240"></canvas></div>
+      <p id="camNote" role="status"></p>
+    </div>
+    <p class="stage-note" id="stageNote" hidden></p>
+  </section>
+
+  <section class="pulse" id="pulse" aria-label="The world right now">
+    <div class="verdict">
+      <h2 id="worldMood"></h2>
+      <ol id="levels"></ol>
+    </div>
+    <div class="seismo">
+      <div class="seismo-head">
+        <p id="seismoNote"></p>
+        <div class="ranges" role="group" aria-label="Time span">
+          <button type="button" data-range="day" aria-pressed="true">24 hours</button>
+          <button type="button" data-range="week" aria-pressed="false">7 days</button>
+          <button type="button" data-range="month" aria-pressed="false">30 days</button>
+        </div>
+      </div>
+      <div id="seismo"></div>
+      <div class="seismo-foot"><span id="seismoFrom"></span><button id="next" type="button">Loading headlines</button></div>
+    </div>
+  </section>
+  <section class="pulse deck" id="deck" aria-label="Playback" hidden>
+    <div class="verdict">
+      <h2 id="deckTitle">Loading</h2>
+      <p id="deckText"></p>
+    </div>
+    <div>
+      <p id="deckHead"></p>
+      <div id="deckExtra"></div>
+      <div class="player" id="player" hidden>
+        <button class="btn" id="play" type="button">Play</button>
+        <div class="track"><div id="deckChart"></div><input id="scrub" type="range" value="0"></div>
+        <div class="track-foot"><span id="deckFrom"></span><span id="deckTo"></span></div>
+      </div>
+    </div>
+  </section>
+  <ul class="continents" id="continents" aria-label="Continents"></ul>
+
+  <section class="rail" id="rail" aria-label="Countries">
+    <div class="rail-head">
+      <select class="pick" id="sort" aria-label="Show">
+        <option value="tense">Most tense</option>
+        <option value="calm">Calmest</option>
+        <option value="changes">Changing</option>
+        <option value="overlooked">Overlooked</option>
+      </select>
+      <input class="search" id="search" type="search" placeholder="Find a country" aria-label="Find a country" autocomplete="off">
+    </div>
+    <p class="fine" id="listNote" hidden></p>
+    <ol id="list"></ol>
+    <p class="fine" id="stamp">Loading headlines</p>
+  </section>
+
+  <section class="rail side" id="side" aria-label="Details" hidden>
+    <form class="asking" id="askForm" hidden>
+      <label for="askText">Ask about today’s news</label>
+      <div><input class="search" id="askText" type="search" autocomplete="off" maxlength="160" placeholder="Where is news about elections most tense?"><button class="btn" type="submit">Ask</button></div>
+      <div class="chips" id="askChips"></div>
+    </form>
+    <button class="btn" id="pairOpen" type="button" hidden>Compare two countries</button>
+    <div id="sideTop"></div>
+    <p class="fine" id="sideNote"></p>
+    <p class="empty" id="sideError" hidden>This view has no data yet. It fills in with the next update.</p>
+    <ol id="sideList"></ol>
+  </section>
+
+  <aside class="brief" id="brief" aria-labelledby="briefName" inert>
+    <div class="brief-head">
+      <p class="score"><span class="score-num" id="briefScore"></span><span class="score-of">out of 5</span><span id="briefMood"></span></p>
+      <button class="btn" id="close" type="button">Close</button>
+    </div>
+    <h2 id="briefName" tabindex="-1"></h2>
+    <p id="briefText" class="brief-text"></p>
+    <p class="fine" id="briefBasis"></p>
+    <div class="brief-acts"><button class="btn" id="follow" type="button" aria-pressed="false">Add to my places</button>
+    <button class="btn" id="listen" type="button" aria-pressed="false" hidden>Listen live</button></div>
+    <p class="fine" id="listenNote" role="status" hidden></p>
+    <button class="another" id="another" type="button" hidden>Try another station</button>
+    <section class="flow" id="flow" aria-label="News flow">
+      <button class="btn" id="flowToggle" type="button" aria-pressed="false">Show news flow</button>
+      <div id="flowBody" hidden>
+        <div class="sort" role="group" aria-label="Direction">
+          <button type="button" data-flow="about" aria-pressed="true">Who covers it</button>
+          <button type="button" data-flow="covers" aria-pressed="false">What it covers</button>
+        </div>
+        <p class="fine" id="flowNote"></p>
+        <ul id="flowList"></ul>
+      </div>
+    </section>
+    <figure class="trend" id="trend" hidden>
+      <figcaption>Mood over the last 30 days</figcaption>
+      <div id="chart"></div>
+    </figure>
+    <h3 id="briefCount"></h3>
+    <ul id="stories"></ul>
+  </aside>
+</main>
+
+<dialog id="compare" class="compare" aria-label="Compare two countries">
+  <div class="pair-bar">
+    <select id="pairStory" aria-label="Story"></select>
+    <button class="btn" id="pairNext" type="button">Another pair</button>
+    <form method="dialog"><button class="btn">Close</button></form>
+  </div>
+  <div class="halves">
+    <section><select id="pairA" aria-label="First country"></select><div id="halfA"></div></section>
+    <section><select id="pairB" aria-label="Second country"></select><div id="halfB"></div></section>
+  </div>
+  <p class="fine">Same story, each country’s own outlets. In English pairs, longer words that both headlines use are faded. Tone runs from 1, calm, to 5, severe, rated by an AI model; small gaps mean nothing, especially between languages.</p>
+</dialog>
+
+<dialog id="clip" aria-labelledby="clipTitle">
+  <h2 id="clipTitle">Today’s video</h2>
+  <p id="clipNote" role="status"></p>
+  <video id="clipVideo" controls playsinline loop hidden></video>
+  <form method="dialog" class="clip-actions">
+    <a class="btn solid" id="clipSave" hidden>Save video</a>
+    <button class="btn" id="clipAgain" type="button">Record a new one</button>
+    <button class="btn">Close</button>
+  </form>
+</dialog>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">How it works</h2>
+  <p>The news comes from the <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">GDELT Project</a>, which reads news sites around the world and machine-translates other languages into English every 15 minutes. <span id="coverage"></span> This page updates on the same rhythm, though it can run late.</p>
+  <p>A small open-source AI model rates how tense each headline is. It learned from 353 headlines labelled by Claude. A headline reporting five or more deaths always counts as severe.</p>
+  <dl>
+    <dt>1 Calm</dt><dd>Celebration, recovery, good news</dd>
+    <dt>2 Mostly calm</dt><dd>Agreements, progress, light stories</dd>
+    <dt>3 Mixed</dt><dd>Ordinary politics, business and courts</dd>
+    <dt>4 Tense</dt><dd>Threats, unrest, crime, sharp conflict</dd>
+    <dt>5 Severe</dt><dd>Mass deaths, war, disaster, famine</dd>
+  </dl>
+  <p>On the globe, tenser countries also stand taller, and each country's name is set narrower and heavier the tenser its news is.</p>
+  <p>Headlines about the same event are grouped and counted once. A country's score is a weighted average of its ten most-covered events: severe ones weigh eight times as much as ordinary ones, tense ones three times, and wide coverage adds a little more.</p>
+  <p><strong>News flow</strong> and the <strong>seismograph</strong> use every article GDELT read, in all its languages. Their colours come from GDELT's own tone measure, which counts positive and negative words, compared with the world average. That is a different measure from the country scores. An outlet's home country is worked out from its web address or GDELT's list, so some will be wrong.</p>
+  <p><strong>Changing</strong> compares the last 24 hours with the average of the week before, and the 30-day chart shows one score a day. Both use the same eight samples of news a day, so they can differ a little from the main score.</p>
+  <p><strong>Overlooked</strong> lists events with at least five reported deaths that five or fewer outlets in our sources covered. Coverage we can't see, such as in other languages, isn't counted.</p>
+  <p>The ring around the globe has one spoke per country, grouped by continent: the longer the spoke, the tenser its news. The thin line outside it fills up until the next update. The globe is darker where it is night right now. The moving lines are the busiest news routes of the last 24 hours, at most four per country, running from the outlet's country to the country it wrote about.</p>
+  <p><strong>My places</strong> keeps your list, and the scores from your last visit, in this browser. There are no accounts, and nothing is sent to us. Clearing your browser’s data clears the list, and another device starts with its own.</p>
+  <p><strong>Blind spots</strong> takes the stories told in 12 or more countries today and looks for them in each country’s own outlets. A country counts as quiet only when none of its headlines we read comes close in meaning, or shares a rare name with the story. In a country where we read 100 outlets or more, a story also shows up when no more than one in a hundred of them ran it. We only judge countries where we read at least 80 headlines from four outlets. Outlets we don’t read, print and television may have covered it, so quiet here means quiet in our sources.</p>
+  <p><strong>Time machine</strong> replays one score a day for the last 30 days. Beacons mark up to five of the tensest countries that day.</p>
+  <p><strong>Stories</strong> follows the events told in the most countries. The AI model compares the meaning of headlines across languages, and each country gets its earliest matching headline. Our sources are read in 15-minute steps, so the order is approximate, and earlier reports we can’t see may exist.</p>
+  <p><strong>Warnings</strong> flags a country when its score is at least 0.5, and at least one and a half standard deviations, above its average for the 14 days before. Days are compared using eight samples of news each; a flag shown as live must also pass using every headline from the last 24 hours. Every flag is kept and checked three days later, including the wrong ones.</p>
+  <p><strong>Compare</strong> puts two countries’ headlines about the same story side by side. <strong>Ask</strong> finds headlines by meaning, in every language we read, among each country’s 30 most-covered events. It runs a small open-source model inside your browser, so your question isn’t sent anywhere. It finds headlines; it doesn’t write answers.</p>
+  <p><strong>Listen live</strong> plays a station from the country, news and talk first where we found one. The list comes from <a href="https://www.radio-browser.info/" target="_blank" rel="noopener">Radio Browser</a>, a directory kept by volunteers, so a station can be gone or filed under the wrong country. Sound comes straight from the station, which sees your connection like any site you visit.</p>
+  <p><strong>Hand control</strong> reads your camera on your own device. No picture is saved or sent.</p>
+  <p>Kashmir is disputed between Pakistan, India and China. Here it is a region of its own, with its own headlines and score.</p>
+  <p class="fine" id="aboutBy"></p>
+  <p class="fine">The ratings are automatic and some will be wrong. They describe news coverage, not how safe a place is. Briefings are assembled from these numbers, not written by AI. Outlet counts include reprints.</p>
+  <form method="dialog"><button class="btn">Close</button></form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
