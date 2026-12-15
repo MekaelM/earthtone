@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate headlines</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { overflow: auto; height: auto; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; display: grid; gap: 1.5rem; }
+  h1 { font-size: 1.5rem; letter-spacing: -.02em; }
+  #title { font-size: 1.5rem; line-height: 1.35; min-height: 6.5rem; }
+  #choices { display: grid; gap: .5rem; }
+  #choices button { display: grid; grid-template-columns: 1.5rem auto 1fr; gap: .75rem; align-items: baseline; text-align: left; min-height: 3rem; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); }
+  #choices button:hover { background: var(--surface-hover); }
+  #choices button[aria-pressed="true"] { border-color: var(--ink); }
+  #choices span:last-child { color: var(--ink-soft); font-size: .875rem; }
+  progress { width: 100%; accent-color: var(--ink); }
+  nav { display: flex; gap: .5rem; }
+</style>
+<main>
+  <div><h1>Rate headlines</h1><p class="fine">Go with your first reading of the headline alone. The model's rating is hidden so it can't sway you. Press 0 to 5, or click. It saves as you go.</p></div>
+  <div><progress id="bar" max="200" value="0" aria-label="Headlines rated"></progress><p class="fine" id="count"></p></div>
+  <p id="title" aria-live="polite">Loading</p>
+  <div id="choices"></div>
+  <nav><button class="btn" id="back">Back</button><button class="btn" id="next">Skip</button></nav>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const CHOICES = [[5, 'Severe', 'Mass deaths, war, disaster, famine'], [4, 'Tense', 'Threats, unrest, crime, sharp conflict'], [3, 'Mixed', 'Ordinary politics, business and courts'], [2, 'Mostly calm', 'Agreements, progress, light stories'], [1, 'Calm', 'Celebration, recovery, good news'], [0, 'Not world news', 'Sport, celebrity, adverts, junk']];
+  const items = await (await fetch('/label/items')).json();
+  let i = Math.max(0, items.findIndex((x) => x.mood === null)), busy = false;
+  const buttons = CHOICES.map(([n, name, note]) => {
+    const b = document.createElement('button');
+    b.append(...[n, name, note].map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+    b.onclick = () => rate(n);
+    $('choices').append(b);
+    return [n, b];
+  });
+  function show() {
+    const done = items.filter((x) => x.mood !== null).length;
+    $('bar').max = items.length; $('bar').value = done;
+    $('count').textContent = done === items.length ? `All ${done} rated. Thank you. You can close this page.` : `${done} of ${items.length} rated`;
+    $('title').textContent = items[i].title;
+    for (const [n, b] of buttons) b.setAttribute('aria-pressed', String(items[i].mood === n));
+    $('back').disabled = i === 0; $('next').disabled = i === items.length - 1;
+  }
+  async function rate(mood) {
+    if (busy) return;
+    busy = true;
+    try {
+      const res = await fetch('/label/items', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ index: i, mood }) });
+      if (!res.ok) throw new Error();
+      items[i].mood = mood;
+      if (i < items.length - 1) i++;
+      show();
+    } catch { $('count').textContent = "That rating didn't save. Check that npm start is still running, then try again."; }
+    busy = false;
+  }
+  $('back').onclick = () => { i--; show(); };
+  $('next').onclick = () => { i++; show(); };
+  addEventListener('keydown', (e) => { if (/^[0-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey) rate(+e.key); });
+  show();
+</script>
+</html>
