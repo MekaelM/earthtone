@@ -56,7 +56,7 @@ jobs:
       # Once a day a finished day is added. Saving it also keeps the repository active.
       - name: Save history
         run: |
-          git add history.json leads.json
+          git add history.json leads.json missed.json
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
