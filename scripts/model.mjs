@@ -12,7 +12,9 @@ export async function embed(titles) {
   const out = [];
   for (let i = 0; i < titles.length; i += 64) {
     const batch = await extractor(titles.slice(i, i + 64), { pooling: 'mean', normalize: true });
-    out.push(...batch.tolist());
+    // Plain number arrays take several times the memory, too much when a whole week is rated at once.
+    const { data, dims: [count, size] } = batch;
+    for (let k = 0; k < count; k++) out.push(Float32Array.from(data.subarray(k * size, (k + 1) * size)));
   }
   return out;
 }
