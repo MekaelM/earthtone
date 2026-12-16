@@ -18,7 +18,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 150 # the first run rates a whole week of headlines; later ones take minutes
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -45,6 +45,8 @@ jobs:
           key: news-${{ github.run_id }}
           restore-keys: news-
       - run: npm run update
+        env:
+          NODE_OPTIONS: --max-old-space-size=10240
       # Once a day, record the day's video with the Chrome that GitHub's machines already have. A failure here never stops the update.
       - name: Record today's video
         run: node scripts/clip.mjs --daily
