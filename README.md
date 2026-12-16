@@ -22,7 +22,7 @@ While it runs, it fetches fresh news every 15 minutes. The first run downloads a
 2. In the repository, open Settings, then Pages, and set Source to "GitHub Actions".
 3. Open the Actions tab and run "Update globe" once. The site address appears when it finishes.
 
-`.github/workflows/update.yml` then runs every 15 minutes and saves each finished day to `history.json` and `leads.json`. It needs no keys or secrets. GitHub can start scheduled jobs late, and it pauses them after 60 days without activity in the repository; the Actions tab has a button to turn them back on.
+`.github/workflows/update.yml` then runs every 15 minutes and saves each finished day to `history.json`, `leads.json` and `missed.json`. It needs no keys or secrets. GitHub's own timer proved unreliable, so each update starts the next one and the timer is only a backup. To stop the updates, turn off the workflow in the Actions tab.
 
 ## How it works
 
