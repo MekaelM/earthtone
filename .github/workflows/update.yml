@@ -3,7 +3,8 @@
 name: Update globe
 on:
   schedule:
-    # GDELT's files are ready about five minutes after each quarter hour. GitHub can start scheduled runs late.
+    # GDELT's files are ready about five minutes after each quarter hour. GitHub can start scheduled runs late or not at all,
+    # so the "next" job below starts each following update. This timer is a backup that restarts the chain if it ever breaks.
     - cron: '9,24,39,54 * * * *'
   push:
     branches: [main]
@@ -68,3 +69,22 @@ jobs:
           path: public
       - id: deploy
         uses: actions/deploy-pages@v5
+  # Wait for the next quarter hour's news, then start the next update. Cancelling a run stops the chain.
+  next:
+    needs: update
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          sleep $(( 900 - ($(date +%s) - 540) % 900 ))
+          for try in 1 2 3 4 5; do
+            gh workflow run update.yml --ref main && exit 0
+            sleep 30
+          done
+          exit 1
