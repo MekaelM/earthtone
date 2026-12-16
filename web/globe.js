@@ -270,16 +270,17 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
     if (u.uRise.value < 1) { u.uRise.value = Math.min(1, u.uRise.value + dt / 1.1); moving = true; }
     if (arcs.visible) { flowing.uTime.value += dt; if (!still) moving = true; }
     const soft = still ? 1 : 1 - Math.exp(-dt * 5), quick = still ? 1 : 1 - Math.exp(-dt * 16);
-    const approach = (now, goal, rate) => {
+    // The second channel can move at its own pace: in the state texture it is the pointer's highlight.
+    const approach = (now, goal, rate, second = rate) => {
       let busy = false;
-      for (let i = 0; i < now.length; i++) { const gap = goal[i] - now[i]; if (gap) { now[i] = Math.abs(gap) < 0.002 ? goal[i] : now[i] + gap * (i % 4 === 1 ? quick : rate); busy = true; } }
+      for (let i = 0; i < now.length; i++) { const gap = goal[i] - now[i]; if (gap) { now[i] = Math.abs(gap) < 0.002 ? goal[i] : now[i] + gap * (i % 4 === 1 ? second : rate); busy = true; } }
       return busy;
     };
     let growing = false;
     for (let i = 2; i < ringOrder.length * 3; i += 3) { const gap = lengthTo[i] - spokes.array[i]; if (gap) { spokes.array[i] = Math.abs(gap) < 0.001 ? lengthTo[i] : spokes.array[i] + gap * soft; growing = true; } }
     if (growing) { spokes.needsUpdate = true; moving = true; }
     if (approach(look.image.data, lookTo, soft)) { look.needsUpdate = true; moving = true; }
-    if (approach(state.image.data, stateTo, soft)) { state.needsUpdate = true; moving = true; }
+    if (approach(state.image.data, stateTo, soft, quick)) { state.needsUpdate = true; moving = true; }
     if (Math.abs(spotTo - u.uSpot.value) > 0.002) { u.uSpot.value += (spotTo - u.uSpot.value) * soft; moving = true; } else u.uSpot.value = spotTo;
     if (u.uTone.value.distanceTo(toneTo) > 0.002) { u.uTone.value.lerp(toneTo, soft); moving = true; }
     return moving;
