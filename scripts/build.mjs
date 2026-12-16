@@ -14,6 +14,7 @@ import { warnings } from './warnings.mjs';
 import { writeSearch } from './search.mjs';
 import { makePocketModel } from './pocket.mjs';
 import { overlooked } from './overlooked.mjs';
+import { keepMissed } from './missed.mjs';
 import { worldMesh, centre, reach } from './map.mjs';
 
 const MOODS = { 1: 'Calm', 2: 'Mostly calm', 3: 'Mixed', 4: 'Tense', 5: 'Severe' };
@@ -73,6 +74,7 @@ export async function build({ rows, wide, spare = [] }, now = Date.now()) {
   const { stories, blind } = await followStories(day, today, weights, spare.filter((r) => now - r.at <= 24 * HOUR));
   await writeFile('public/stories.json', JSON.stringify(stories));
   await writeFile('public/blind.json', JSON.stringify(blind));
+  await writeFile('public/missed.json', JSON.stringify(await keepMissed(blind, now)));
   await writeSearch(today, weights);
   await writeFile('public/data.json', JSON.stringify({
     updatedAt: new Date(now).toISOString(), everyMinutes: 15, world: { ...world, headlines: day.length, headlineLanguages: new Set(day.map((r) => r.lang ?? 'en')).size, week: worldWeek, day: worldDay }, continents,
