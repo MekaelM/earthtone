@@ -77,6 +77,55 @@ export function createModes({ $, el, svg, color, clamp, tense, dot, article, tra
     if (!reduced.matches) play();
   }
 
+  /* Weekly recap */
+  async function week() {
+    const [{ days }, leads, missed] = await Promise.all([get('history'), get('leads'), get('missed').catch(() => ({}))]);
+    const dates = Object.keys(days).sort(), now = dates.slice(-7), before = dates.slice(-14, -7);
+    if (before.length < 7) throw new Error('Not two full weeks yet');
+    const EVENTS = 5, DAYS = 5; // too little news on too many days says nothing about a week
+    const average = (span, code) => {
+      const s = span.map((d) => days[d][code]).filter((x) => x && x[1] >= EVENTS).map((x) => x[0]);
+      return s.length >= DAYS ? s.reduce((a, b) => a + b) / s.length : null;
+    };
+    const all = countries().flatMap(({ code }) => { const s = average(now, code), was = average(before, code); return s === null || was === null ? [] : [{ code, score: s, was, change: s - was }]; });
+    if (!all.length) throw new Error('No country has enough news');
+    // The headline most outlets ran, among the week's leading ones that fit how the week went.
+    const headline = (code, fits) => { const l = now.map((d) => leads[d]?.[code]).filter(Boolean), best = Math.min(...l.map((h) => fits(h.mood))); return l.filter((h) => fits(h.mood) === best).sort((a, b) => b.outlets - a.outlets)[0]; };
+    const by = (f, n) => [...all].sort(f).slice(0, n);
+    const hard = by((a, b) => b.score - a.score, 5), calm = by((a, b) => a.score - b.score, 5);
+    const up = by((a, b) => b.change - a.change, 3).filter((c) => c.change >= 0.1), down = by((a, b) => a.change - b.change, 3).filter((c) => c.change <= -0.1);
+    const span = `${day(now[0])} to ${day(now.at(-1))}`;
+    const quiet = now.flatMap((d) => (missed[d] ?? []).map((s) => ({ ...s, date: d }))).sort((a, b) => b.quiet / b.judged - a.quiet / a.judged);
+    const title = (text) => el('li', { className: 'side-title', textContent: text });
+    const score = (fits) => (c) => line(c.code, c.score, c.score.toFixed(1), headline(c.code, fits));
+    const moved = (fits) => (c) => line(c.code, c.score, signed(c.change), headline(c.code, fits), `${c.was.toFixed(1)} to ${c.score.toFixed(1)}`);
+    const tenseOnes = (m) => +(m < 4), calmOnes = (m) => Math.max(m, 2); // lower fits better
+    const kept = now.filter((d) => missed[d]);
+    const gaps = quiet.slice(0, 3).map((s) => el('li', { className: 'told' }, article(s), el('span', { className: 'meta', textContent: `${day(s.date)}. Told in ${s.told} countries, no sign of it in ${s.quiet} of the ${s.judged} we can judge.` })));
+    $('player').hidden = true;
+    note(`Average scores for ${span}, out of 5, from ${all.length} countries with enough news. This is the mood of the coverage, not how safe a place is.`);
+    $('sideList').replaceChildren(title('Tensest news'), ...hard.map(score(tenseOnes)), title('Calmest news'), ...calm.map(score(calmOnes)),
+      ...(up.length ? [title('Got tenser since the week before'), ...up.map(moved(tenseOnes))] : []), ...(down.length ? [title('Calmed down since the week before'), ...down.map(moved(calmOnes))] : []),
+      title('World stories the most countries missed'), ...(gaps.length ? gaps : [el('li', { className: 'empty', textContent: 'None saved for these days yet.' })]),
+      ...(kept.length < 7 ? [el('li', { className: 'fine', textContent: `Saved for ${kept.length} of these 7 days so far. One day is added each night.` })] : []));
+    const top = hard[0], low = calm[0];
+    tense($('deckTitle'), top.score).textContent = `${place(top.code)} had the tensest news this week`;
+    $('deckText').textContent = `${place(low.code)} had the calmest.${up.length ? ` ${place(up[0].code)} got tenser the fastest.` : ''}`;
+    $('deckHead').textContent = `Weekly recap, ${span}`;
+    const text = [`The world’s news this week, ${span}:`, '', `Tensest: ${place(top.code)} (${top.score.toFixed(1)} out of 5)`, `Calmest: ${place(low.code)} (${low.score.toFixed(1)})`,
+      ...(up.length ? [`Got tenser the fastest: ${place(up[0].code)} (${up[0].was.toFixed(1)} to ${up[0].score.toFixed(1)})`] : []),
+      ...(quiet.length ? [`Most missed story: “${quiet[0].title}” (told in ${quiet[0].told} countries, no sign of it in ${quiet[0].quiet} of the ${quiet[0].judged} we can judge)`] : []),
+      '', 'Scores rate the mood of news coverage, not how safe a place is.', 'https://mekaelm.github.io/earthtone/#week'].join('\n');
+    const copy = el('button', { type: 'button', className: 'btn', textContent: 'Copy recap' });
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { copy.textContent = 'Could not copy'; } setTimeout(() => { copy.textContent = 'Copy recap'; }, 2000); };
+    $('deckExtra').replaceChildren(copy);
+    stage.paint(new Map(all.map((c) => [c.code, c.score])));
+    stage.flow(hard.map((c) => ({ from: named(c.code), to: named(c.code), color: color(c.score), weight: 1 })));
+    stage.fit();
+    const c = named(top.code);
+    stage.visit({ lat: clamp(c.lat, -20, 30), lng: c.lng, r: 90 });
+  }
+
   /* Story tracker */
   async function stories(pick) {
     const all = await get('stories');
@@ -216,7 +265,7 @@ export function createModes({ $, el, svg, color, clamp, tense, dot, article, tra
       note(''); $('sideError').hidden = false;
     }
   }
-  const VIEWS = { mine: you.places, blind: you.blind, time, stories, warnings, ask };
+  const VIEWS = { mine: you.places, blind: you.blind, week, time, stories, warnings, ask };
   return {
     you,
     get mode() { return mode; },
@@ -231,7 +280,7 @@ export function createModes({ $, el, svg, color, clamp, tense, dot, article, tra
       $('rail').hidden = $('pulse').hidden = $('continents').hidden = $('routes').hidden = mode !== 'live';
       $('side').hidden = $('deck').hidden = mode === 'live';
       $('sideTop').replaceChildren();
-      $('more').textContent = { time: 'Time machine', warnings: 'Warnings' }[mode] ?? 'More'; $('more').setAttribute('aria-pressed', String($('more').textContent !== 'More'));
+      $('more').textContent = { week: 'Weekly recap', time: 'Time machine', warnings: 'Warnings' }[mode] ?? 'More'; $('more').setAttribute('aria-pressed', String($('more').textContent !== 'More'));
       $('askForm').hidden = mode !== 'ask'; $('pairOpen').hidden = mode !== 'stories';
       window.history.replaceState(null, '', mode === 'live' ? location.pathname : `#${mode}`);
       stage.reset();
