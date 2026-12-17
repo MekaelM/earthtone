@@ -1,18 +1,20 @@
 // The two personal views: your own list of places, and the big stories your country's news left out.
 // Everything a visitor chooses is kept in their own browser. Nothing is sent anywhere, and nobody else sees it.
+import { zoneCountry } from './zones.js';
+
 const AWAY = 30 * 60_000; // coming back sooner than this still counts as the same visit
 
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 
-const the = (name) => (/^(United|Netherlands|Philippines|Bahamas|Maldives|Gambia|Comoros|Seychelles|Marshall|Solomon|Republic|Central African|Dominican|Czech Rep|DR Congo)/.test(name) ? `the ${name}` : name);
+export const the = (name) => (/^(United|Netherlands|Philippines|Bahamas|Maldives|Gambia|Comoros|Seychelles|Marshall|Solomon|Republic|Central African|Dominican|Czech Rep|DR Congo)/.test(name) ? `the ${name}` : name);
 const capital = (t) => t[0].toUpperCase() + t.slice(1);
 
 export function createYou({ $, el, color, tense, article, translate, plural, signed, named, site, stage, line, note, get, redraw, countries }) {
   let mine = read('places', []);
   if (!Array.isArray(mine)) mine = [];
   let visit = read('visit', null), away = null;
-  const locale = (() => { try { return new Intl.Locale(navigator.language).maximize().region; } catch { return null; } })();
+  const guess = () => { try { const zone = zoneCountry(); return named(zone) ? zone : new Intl.Locale(navigator.language).maximize().region; } catch { return null; } };
 
   /** Remembers every country's score now, to say next time what moved. A quick reload keeps the older one to compare with. */
   function remember() {
@@ -52,8 +54,8 @@ export function createYou({ $, el, color, tense, article, translate, plural, sig
     top.replaceChildren(picker('Add a country', open, '', change));
     const chosen = mine.map(named).filter(Boolean).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     if (!chosen.length) {
-      const busy = countries().filter((c) => c.score && c.code !== locale).sort((a, b) => (b.mentions ?? 0) - (a.mentions ?? 0)).slice(0, 5);
-      top.append(el('div', { className: 'chips' }, ...[named(locale), ...busy].filter(Boolean).map((c) => el('button', { type: 'button', textContent: c.name, onclick: () => change(c.code) }))));
+      const busy = countries().filter((c) => c.score && c.code !== guess()).sort((a, b) => (b.mentions ?? 0) - (a.mentions ?? 0)).slice(0, 5);
+      top.append(el('div', { className: 'chips' }, ...[named(guess()), ...busy].filter(Boolean).map((c) => el('button', { type: 'button', textContent: c.name, onclick: () => change(c.code) }))));
       note('Your list is saved in this browser only. There is no account, and nobody else sees it.');
       $('sideList').replaceChildren();
       tense($('deckTitle'), 3).textContent = 'Choose your places';
@@ -98,7 +100,7 @@ export function createYou({ $, el, color, tense, article, translate, plural, sig
     const choices = Object.keys(sources).map(named).filter(Boolean).sort(byName);
     if (!choices.length) throw new Error('No country has enough news');
     const guessed = !sources[home];
-    const code = !guessed ? home : sources[locale] ? locale : sources.US ? 'US' : choices[0].code, c = named(code);
+    const code = !guessed ? home : sources[guess()] ? guess() : sources.US ? 'US' : choices[0].code, c = named(code);
     $('sideTop').replaceChildren(el('label', { className: 'pick-label' }, 'News from', picker('Country', choices, code, (next) => { home = next; write('home', next); shown = null; redraw(); })));
     const barely = (s) => s.barely?.[code], missed = [...stories.filter((s) => s.quiet.includes(code)), ...stories.filter(barely)], { headlines, sites } = sources[code];
     const whole = new Intl.NumberFormat('en');
@@ -111,7 +113,7 @@ export function createYou({ $, el, color, tense, article, translate, plural, sig
     });
     $('sideList').replaceChildren(...(rows.length ? rows : [el('li', { className: 'empty', textContent: 'Nothing big is missing today.' })]));
     tense($('deckTitle'), 3.6).textContent = missed.length ? `${capital(the(c.name))} ${missed.some(barely) ? 'barely covered' : 'is quiet on'} ${missed.length} of ${stories.length} big stories` : `${capital(the(c.name))} has covered every big story`;
-    $('deckText').textContent = guessed ? `We guessed ${the(c.name)} from your browser’s language. You can pick another country.` : 'Big stories are ones told in 12 or more countries today.';
+    $('deckText').textContent = guessed ? `We guessed ${the(c.name)} from your device’s time zone or language. You can pick another country.` : 'Big stories are ones told in 12 or more countries today.';
     function show(s) {
       shown = s.title;
       rows.forEach((li, i) => li.firstChild.setAttribute('aria-pressed', String(missed[i] === s)));
@@ -128,6 +130,8 @@ export function createYou({ $, el, color, tense, article, translate, plural, sig
   }
 
   return {
+    /** The visitor's country: the one they chose, or a guess. */
+    home: () => (home ? { code: home, guessed: false } : { code: guess(), guessed: true }),
     places, blind, remember, has: (code) => mine.includes(code), toggle, get any() { return mine.length > 0; },
     /** Picking a country on the globe looks at its blind spots, without changing which one is yours. */
     async picked(code) {

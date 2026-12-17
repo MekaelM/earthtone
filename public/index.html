@@ -7,6 +7,10 @@
 <meta name="theme-color" content="#06070f">
 <meta name="description" content="A 3D globe coloured by how calm or tense today's news is in every country, refreshed every 15 minutes.">
 <title>Earthtone: the mood of the world's news</title>
+<script>
+/* First visits begin with the opening. Hiding the page here, before it draws, avoids a flash of it. */
+try { if (!location.hash && !location.search && !localStorage.getItem('opened') && !JSON.parse(localStorage.getItem('places') || '[]').length && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('opening'); } catch {}
+</script>
 <link rel="canonical" href="https://mekaelm.github.io/earthtone/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Earthtone">
@@ -47,6 +51,7 @@
       <button type="button" data-mode-to="week" aria-pressed="false">Weekly recap</button>
       <button type="button" data-mode-to="time" aria-pressed="false">Time machine</button>
       <button type="button" data-mode-to="warnings" aria-pressed="false">Warnings</button>
+      <button id="openingPlay" type="button">Play the intro</button>
       <button id="clipOpen" type="button">Today’s video</button>
       <hr>
       <button id="spin" type="button">Pause spin</button>
@@ -59,11 +64,17 @@
   </div>
 </header>
 
+<section class="opening-words" id="opening" aria-label="Opening">
+  <div id="openingText" aria-live="polite"><p id="openingKicker"></p><h2 id="openingTitle"></h2><p id="openingBelow" aria-live="off"></p></div>
+  <button class="btn" id="openingSkip" type="button">Skip intro</button>
+</section>
+
 <main>
   <section class="stage" id="stage" aria-label="Globe">
     <canvas id="globe" aria-hidden="true"></canvas>
     <svg class="rim" id="rim" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
     <div class="tag" id="tag" hidden></div>
+    <div class="pop" id="pop" aria-hidden="true"><b></b><span></span></div>
     <div class="cam" id="cam" hidden>
       <div><video id="camVideo" muted playsinline></video><canvas id="camSketch" width="320" height="240"></canvas></div>
       <p id="camNote" role="status"></p>
@@ -201,6 +212,7 @@
     <dt>4 Tense</dt><dd>Threats, unrest, crime, sharp conflict</dd>
     <dt>5 Severe</dt><dd>Mass deaths, war, disaster, famine</dd>
   </dl>
+  <p>The globe breathes faster the tenser the world’s average score is. <span id="breathNote"></span>Ripples spread from tense stories that our sources first told in the last eight hours, in at least two outlets. Pausing the spin stops both.</p>
   <p>On the globe, tenser countries also stand taller, and each country's name is set narrower and heavier the tenser its news is.</p>
   <p>Headlines about the same event are grouped and counted once. A country's score is a weighted average of its ten most-covered events: severe ones weigh eight times as much as ordinary ones, tense ones three times, and wide coverage adds a little more.</p>
   <p><strong>News flow</strong> and the <strong>seismograph</strong> use every article GDELT read, in all its languages. Their colours come from GDELT's own tone measure, which counts positive and negative words, compared with the world average. That is a different measure from the country scores. An outlet's home country is worked out from its web address or GDELT's list, so some will be wrong.</p>

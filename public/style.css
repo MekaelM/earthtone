@@ -277,6 +277,26 @@ dialog a { color: var(--focus); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: .375rem 1rem; font-size: .9375rem; }
 dt { font-weight: 600; } dd { color: var(--ink-soft); }
 
+/* A breaking story, named where its ripples start. */
+.pop { position: absolute; top: 0; left: 0; z-index: 1; width: max-content; max-width: 15rem; padding: .5rem .75rem; border-radius: .75rem; background: rgb(12 14 29 / .86); border: 1px solid var(--line); font-size: .8125rem; line-height: 1.35; pointer-events: none; opacity: 0; transition: opacity .5s; will-change: transform; }
+.pop.on { opacity: 1; }
+.pop b { display: block; color: var(--mood); font-weight: 650; }
+.pop span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* The opening: only the name, the globe and a few words. */
+.opening-words { display: none; }
+.opening .opening-words { display: block; }
+.opening body { height: 100dvh; overflow: hidden; }
+.bar p, .bar-side, .pulse, .rail, .continents { transition: opacity .9s, visibility .9s; }
+.opening :is(.bar p, .bar-side, .pulse, .rail, .continents) { opacity: 0; visibility: hidden; transition: none; }
+.opening .stage::after { display: none; }
+.opening #globe { pointer-events: none; }
+#openingText { position: fixed; z-index: 10; inset: auto 1.25rem 2rem; text-align: center; opacity: 0; transform: translateY(.75rem); transition: opacity .35s, transform .7s var(--ease); pointer-events: none; }
+#openingText.on { opacity: 1; transform: none; }
+#openingText h2 { margin: .375rem auto; max-width: 22ch; font-size: clamp(1.75rem, 4.4vw, 3.75rem); line-height: 1.06; text-wrap: balance; }
+#openingText p { color: var(--ink-soft); font-size: clamp(1rem, 1.5vw, 1.25rem); font-variant-numeric: tabular-nums; min-height: 1.5em; }
+#openingSkip { position: fixed; z-index: 11; top: 1.25rem; right: 1.25rem; background: rgb(6 7 15 / .6); }
+
 @media (min-width: 60rem) {
   body { height: 100dvh; overflow: hidden; }
   .bar { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: start; padding: 1.5rem 1.75rem; pointer-events: none; }
@@ -292,6 +312,8 @@ dt { font-weight: 600; } dd { color: var(--ink-soft); }
     .stage { position: absolute; inset: 0; height: auto; }
   /* Keeps the country list readable when the globe comes close behind it. */
   .stage::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 27rem; background-color: var(--room); transition: var(--tint); mask-image: linear-gradient(90deg, #000 78%, transparent); pointer-events: none; }
+  #openingText { bottom: 5dvh; }
+  #openingText h2 { max-width: 30ch; }
   .stage::before { inset: auto 0 0; height: 12rem; mask-image: linear-gradient(0deg, #000 35%, transparent); opacity: .85; }
   .pulse { position: absolute; z-index: 1; left: 24.5rem; right: 1.75rem; bottom: 1rem; padding: 0; grid-template-columns: 19rem 1fr; gap: 2.5rem; align-items: end; transition: opacity .3s, visibility .3s; }
   main:has(.brief.open) .pulse { opacity: 0; visibility: hidden; }

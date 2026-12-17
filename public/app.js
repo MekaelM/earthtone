@@ -1,6 +1,7 @@
 import { createModes } from './modes.js';
 import { createExtras } from './extras.js';
 import { createRadio } from './radio.js';
+import { createOpening } from './opening.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -298,7 +299,7 @@ function visit(c) {
 /** With no country chosen, the busiest news routes on Earth. */
 let routesOn = true;
 function drawRoutes() {
-  if (selected || modes.mode !== 'live') return;
+  if (opening.on || selected || modes.mode !== 'live') return;
   const rows = routesOn ? links?.world ?? [] : [];
   const most = Math.max(...rows.map((r) => r[2]));
   globe?.flow(rows.map(([from, to, n, tone]) => ({ from: named(from), to: named(to), color: color(toneScore(tone)), weight: Math.sqrt(n / most) * 0.7 })));
@@ -381,7 +382,7 @@ const modes = createModes({
 for (const b of document.querySelectorAll('[data-mode-to]')) b.onclick = () => { closeMenu(); modes.open(b.dataset.modeTo); };
 for (const id of ['clipOpen', 'handToggle', 'how']) $(id).addEventListener('click', closeMenu);
 function closeMenu() { $('menu').hidePopover?.(); }
-addEventListener('hashchange', () => modes.open(location.hash.slice(1)));
+addEventListener('hashchange', () => { opening.stop(); modes.open(location.hash.slice(1)); });
 
 /** Points out one country everywhere at once: on the globe, on the ring and in the lists. */
 let pointed = null;
@@ -453,7 +454,7 @@ function mark() {
 function arrange(jump = false) {
   if (!globe) return;
   const stage = $('stage').getBoundingClientRect(), w = stage.width, h = stage.height;
-  const free = wide.matches
+  const free = opening.on ? (wide.matches ? { left: 0, right: w, top: 24, bottom: h * 0.68 } : { left: 0, right: w, top: 0, bottom: h }) : wide.matches
     ? { left: (modes.mode === 'live' ? $('rail') : $('side')).getBoundingClientRect().right, right: selected ? w - $('brief').offsetWidth : w, top: selected ? 0 : 52, bottom: (modes.mode === 'live' ? $('pulse') : $('deck')).getBoundingClientRect().top - (modes.mode === 'live' ? 0 : 16) }
     : { left: 0, right: w, top: 0, bottom: selected ? Math.max(160, innerHeight - $('brief').offsetHeight - $('stage').offsetTop) : h };
   globe.layout(w, h, free, jump);
@@ -499,8 +500,10 @@ async function drawGlobe() {
   drawRing(); drawRoutes();
   globe.spin(spinning, spinRate());
   // People with a list of their own land on it.
+  live();
   const landing = location.hash.slice(1) || (modes.you.any && !location.search ? 'mine' : '');
   if (landing) modes.open(landing);
+  else if (document.documentElement.classList.contains('opening')) opening.play();
   // The morning recording opens the page this way, unseen, and collects the video.
   if (location.search === '?record' && location.hostname === '127.0.0.1') {
     extras.record().then((v) => fetch('/clip', { method: 'POST', body: v }), (e) => fetch('/failed', { method: 'POST', body: String(e.stack ?? e) }));
@@ -510,6 +513,59 @@ async function drawGlobe() {
   canvas.classList.add('ready');
   window.globeStats = globe.stats; // handy when checking performance
 }
+
+/* The living globe: it breathes with the world's mood, and breaking stories send out ripples. */
+let breaking = [], turnOf = 0, popping = 0;
+function live() {
+  const list = scored(), mood = list.reduce((n, c) => n + c.score, 0) / (list.length || 1);
+  // From nine seconds a breath when the world is mostly calm to three when it is tense.
+  const seconds = clamp(9 - (mood - 2.8) * 5, 3, 9);
+  globe?.breathe?.(seconds);
+  $('breathNote').textContent = `Right now that is one breath every ${seconds.toFixed(1)} seconds. `;
+  const now = Date.parse(data.updatedAt), seen = new Set();
+  breaking = data.countries.flatMap((c) => c.events.filter((e) => e.first && now - e.first <= 8 * 3600_000 && e.mood >= 4 && e.outlets >= 2 && !e.lang).map((e) => ({ c, e })))
+    .sort((a, b) => b.e.outlets - a.e.outlets).filter(({ e }) => !seen.has(e.url) && seen.add(e.url)).slice(0, 30);
+}
+const settled = () => globe && spinning && !selected && !reduced.matches && !document.hidden && modes.mode === 'live' && !opening.on;
+function rippleNext() {
+  if (!settled() || !breaking.length) return;
+  // The next breaking story on the side of the globe that faces us.
+  for (let n = 0; n < breaking.length; n++) {
+    const { c, e } = breaking[(turnOf + n) % breaking.length];
+    if (globe.where(c.lat, c.lng).facing < 0.45) continue;
+    turnOf = (turnOf + n + 1) % breaking.length;
+    for (const wait of [0, 550, 1100]) setTimeout(() => globe?.ripple(c, color(e.mood), { strength: 0.9 - wait / 2200 }), wait);
+    const pop = $('pop'), [name, title] = pop.children, since = Math.max(1, Math.round((Date.now() - e.first) / 60_000));
+    name.textContent = `${c.name}, first seen ${since < 60 ? `${since} min` : `${Math.round(since / 60)}h`} ago`; title.textContent = e.title;
+    pop.style.setProperty('--mood', color(e.mood));
+    const mine = ++popping, until = performance.now() + 4600;
+    const follow = (t) => {
+      if (mine !== popping) return;
+      const at = globe.where(c.lat, c.lng);
+      if (t > until || !settled() || !$('tag').hidden || at.facing < 0.3) { pop.classList.remove('on'); return; }
+      pop.style.transform = `translate(${clamp(at.x + 14, 8, $('stage').clientWidth - pop.offsetWidth - 8).toFixed(1)}px, ${(at.y - pop.offsetHeight - 10).toFixed(1)}px)`;
+      pop.classList.add('on');
+      requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
+    return;
+  }
+}
+setInterval(rippleNext, 6000);
+
+const opening = createOpening({
+  $, named, countries: () => data.countries, color, clamp, tense, plural, load, globe: () => globe, home: () => modes.you.home(), total: () => data.world.headlines,
+  onStart() { try { localStorage.setItem('opened', '1'); } catch { /* private window */ } scrollTo(0, 0); arrange(true); },
+  onEnd: {
+    paint: () => globe?.paint(looks()),
+    done() {
+      arrange(); globe?.flow(null); globe?.clear(); globe?.paint(looks()); drawRing(); drawRoutes();
+      if (document.activeElement === $('openingSkip') || document.activeElement === document.body) $('openingSkip').blur();
+      if (waiting) show(waiting);
+    },
+  },
+});
+$('openingPlay').onclick = async () => { closeMenu(); if (!spinning) $('spin').click(); await modes.open('live'); opening.play(); };
 
 $('flowToggle').onclick = () => { flowing = !flowing; drawFlow(); if (selected) globe?.select(selected, color(selected.score), flowing); };
 for (const b of document.querySelectorAll('[data-flow]')) b.onclick = () => { side = b.dataset.flow; drawFlow(); };
@@ -548,6 +604,7 @@ function show([next, past, flows]) {
   [data, history, links] = [next, past, flows];
   modes.forget(); extras.forget(); modes.you.remember();
   stamp(); drawWorld(); renderList();
+  live();
   if (modes.mode === 'live') { drawRing(); drawRoutes(); globe?.paint(looks()); } // the other views keep what is on screen
 }
 const fetchAll = () => Promise.all([load('data.json'), load('history.json').catch(() => null), load('links.json').catch(() => null)]);
@@ -556,7 +613,7 @@ async function check() {
   checking = true; checked = Date.now(); tick();
   try {
     const next = await fetchAll();
-    if (next[0].updatedAt !== (waiting ?? [data])[0].updatedAt) { if (selected) waiting = next; else show(next); }
+    if (next[0].updatedAt !== (waiting ?? [data])[0].updatedAt) { if (selected || opening.on) waiting = next; else show(next); }
   } catch (err) { console.warn('Update check failed', err); }
   checking = false; tick();
 }
@@ -582,6 +639,7 @@ try {
   renderList();
 } catch (err) {
   console.error(err);
+  document.documentElement.classList.remove('opening');
   $('stamp').textContent = 'No headlines loaded';
   $('stageNote').hidden = false;
   $('stageNote').textContent = 'The headlines did not load. Run npm run update, then reload this page.';
@@ -589,7 +647,7 @@ try {
 if (data) {
   try { await drawGlobe(); } catch (err) {
     console.error(err);
-    globe = null;
+    globe = null; document.documentElement.classList.remove('opening');
     $('stageNote').hidden = false;
     $('stageNote').textContent = 'This browser could not draw the 3D globe. The country list still works.';
   }
