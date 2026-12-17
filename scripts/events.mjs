@@ -30,10 +30,10 @@ function merge(rows) {
   for (const r of rows) {
     const key = r.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const m = byTitle.get(key);
-    if (!m) byTitle.set(key, { ...r, outlets: new Set([r.outlet]) });
+    if (!m) byTitle.set(key, { ...r, first: r.at, outlets: new Set([r.outlet]) });
     else {
       m.outlets.add(r.outlet);
-      m.at = Math.max(m.at, r.at);
+      m.at = Math.max(m.at, r.at); m.first = Math.min(m.first, r.at);
       if (PREFERRED.test(r.outlet) && !PREFERRED.test(m.outlet)) Object.assign(m, { url: r.url, outlet: r.outlet, title: r.title });
     }
   }
@@ -53,7 +53,7 @@ export function groupEvents(items) {
     const show = english.find((i) => PREFERRED.test(i.outlet)) ?? (lead.lang && english[0]) ?? lead;
     const outlets = new Set(all.flatMap((i) => [...i.outlets]));
     return {
-      title: show.title, url: show.url, outlet: show.outlet, ...(show.lang && { lang: show.lang }), at: Math.max(...all.map((i) => i.at)),
+      title: show.title, url: show.url, outlet: show.outlet, ...(show.lang && { lang: show.lang }), at: Math.max(...all.map((i) => i.at)), first: Math.min(...all.map((i) => i.first ?? i.at)),
       // Severe if at least a fifth of its headlines are; otherwise the middle rating,
       // so one odd headline can't swing it.
       mood: moods.filter((m) => m === 5).length >= moods.length / 5 ? 5 : moods[Math.floor(moods.length / 2)],

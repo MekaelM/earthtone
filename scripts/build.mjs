@@ -46,8 +46,8 @@ export async function build({ rows, wide, spare = [] }, now = Date.now()) {
 
   const publicEvent = (e, i) => {
     const angles = i < 3 ? anglesOf(e) : [];
-    const { title, url, outlet, lang, at, mood, outlets } = e;
-    return { title, url, outlet, lang, at, mood, outlets, ...(angles.length && { angles }) };
+    const { title, url, outlet, lang, at, first, mood, outlets } = e;
+    return { title, url, outlet, lang, at, first, mood, outlets, ...(angles.length && { angles }) };
   };
   const countries = COUNTRIES.map(({ code, name }) => {
     if (!places.has(code)) throw new Error(`No map position for ${name}`);
