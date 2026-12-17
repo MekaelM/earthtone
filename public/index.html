@@ -56,7 +56,6 @@ try { if (!location.hash && !location.search && !localStorage.getItem('opened') 
       <hr>
       <button id="spin" type="button">Pause spin</button>
       <label class="pace">Spin speed <input id="pace" type="range" min="0" max="100" value="30"></label>
-      <button id="routes" type="button" aria-pressed="true">Hide routes</button>
       <button id="handToggle" type="button" hidden>Hand control</button>
       <hr>
       <button id="how" type="button">How it works</button>
@@ -79,6 +78,7 @@ try { if (!location.hash && !location.search && !localStorage.getItem('opened') 
       <div><video id="camVideo" muted playsinline></video><canvas id="camSketch" width="320" height="240"></canvas></div>
       <p id="camNote" role="status"></p>
     </div>
+    <button class="btn" id="routes" type="button">Hide arrows</button>
     <p class="stage-note" id="stageNote" hidden></p>
   </section>
 

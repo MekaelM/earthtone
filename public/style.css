@@ -277,6 +277,11 @@ dialog a { color: var(--focus); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: .375rem 1rem; font-size: .9375rem; }
 dt { font-weight: 600; } dd { color: var(--ink-soft); }
 
+/* Turns the arrows between countries on and off. */
+#routes { position: absolute; z-index: 2; right: 1rem; bottom: .5rem; background: rgb(6 7 15 / .6); }
+#routes:hover { background: var(--raise); }
+.opening #routes, main:has(.brief.open) #routes { visibility: hidden; }
+
 /* A breaking story, named where its ripples start. */
 .pop { position: absolute; top: 0; left: 0; z-index: 1; width: max-content; max-width: 15rem; padding: .5rem .75rem; border-radius: .75rem; background: rgb(12 14 29 / .86); border: 1px solid var(--line); font-size: .8125rem; line-height: 1.35; pointer-events: none; opacity: 0; transition: opacity .5s; will-change: transform; }
 .pop.on { opacity: 1; }
@@ -312,6 +317,7 @@ dt { font-weight: 600; } dd { color: var(--ink-soft); }
     .stage { position: absolute; inset: 0; height: auto; }
   /* Keeps the country list readable when the globe comes close behind it. */
   .stage::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 27rem; background-color: var(--room); transition: var(--tint); mask-image: linear-gradient(90deg, #000 78%, transparent); pointer-events: none; }
+  #routes { right: 1.75rem; bottom: 11.5rem; }
   #openingText { bottom: 5dvh; }
   #openingText h2 { max-width: 30ch; }
   .stage::before { inset: auto 0 0; height: 12rem; mask-image: linear-gradient(0deg, #000 35%, transparent); opacity: .85; }

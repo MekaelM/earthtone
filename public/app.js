@@ -298,6 +298,9 @@ function visit(c) {
 
 /** With no country chosen, the busiest news routes on Earth. */
 let routesOn = true;
+try { routesOn = localStorage.getItem('arrows') !== 'off'; } catch { /* private window */ }
+const nameRoutes = () => { $('routes').textContent = routesOn ? 'Hide arrows' : 'Show arrows'; };
+nameRoutes();
 function drawRoutes() {
   if (opening.on || selected || modes.mode !== 'live') return;
   const rows = routesOn ? links?.world ?? [] : [];
@@ -310,7 +313,7 @@ function drawFlow() {
   const c = selected;
   if (!c) return;
   $('flowToggle').setAttribute('aria-pressed', String(flowing));
-  $('flowToggle').textContent = flowing ? 'Hide news flow' : 'Show news flow';
+  $('flowToggle').textContent = flowing ? 'Hide arrows' : 'Show news flow';
   $('flowBody').hidden = !flowing;
   if (!flowing) { globe?.flow(null); return; }
   for (const b of document.querySelectorAll('[data-flow]')) b.setAttribute('aria-pressed', String(b.dataset.flow === side));
@@ -570,7 +573,7 @@ $('openingPlay').onclick = async () => { closeMenu(); if (!spinning) $('spin').c
 $('flowToggle').onclick = () => { flowing = !flowing; drawFlow(); if (selected) globe?.select(selected, color(selected.score), flowing); };
 for (const b of document.querySelectorAll('[data-flow]')) b.onclick = () => { side = b.dataset.flow; drawFlow(); };
 for (const b of document.querySelectorAll('[data-range]')) b.onclick = () => { range = b.dataset.range; drawSeismo(); };
-$('routes').onclick = () => { routesOn = !routesOn; $('routes').setAttribute('aria-pressed', String(routesOn)); $('routes').textContent = routesOn ? 'Hide routes' : 'Show routes'; drawRoutes(); };
+$('routes').onclick = () => { routesOn = !routesOn; try { localStorage.setItem('arrows', routesOn ? 'on' : 'off'); } catch { /* private window */ } nameRoutes(); drawRoutes(); };
 $('home').onclick = () => { $('home').hidden = true; globe?.clear(); drawRoutes(); $('more').focus({ preventScroll: true }); };
 $('close').onclick = close;
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (selected) close(); else if (!$('home').hidden) $('home').click(); } });
