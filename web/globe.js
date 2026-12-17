@@ -2,7 +2,7 @@
 // worked out on the graphics card, so nothing is rebuilt when you hover, select or fly.
 import {
   BufferGeometry, Color, DataTexture, FloatType, GLSL3, InterleavedBuffer, InterleavedBufferAttribute, LineSegments, Mesh,
-  NearestFilter, PerspectiveCamera, Sphere, Vector2, RawShaderMaterial, RGBAFormat, Scene, SphereGeometry, Vector3, WebGLRenderer, WebGLRenderTarget,
+  NearestFilter, PerspectiveCamera, Sphere, Vector2, RawShaderMaterial, RGBAFormat, Scene, SphereGeometry, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
   InstancedBufferAttribute, InstancedBufferGeometry, BackSide, DoubleSide, BufferAttribute, CustomBlending, OneFactor, OneMinusSrcAlphaFactor,
 } from 'three';
 import { skyAt } from './sky.js';
@@ -13,24 +13,31 @@ const direction = (lat, lng, v = new Vector3()) => v.set(Math.cos(lat * RAD) * M
 const turn = (from, to) => ((to - from + 540) % 360 + 360) % 360 - 180; // shortest way round
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
+// Breaking stories send ripples over land and sea.
+const WAVES = `
+  uniform vec4 uWave[4], uWaveTint[4]; // where a ripple began and how far it has spread; its colour and strength
+  float ripple(vec3 dir, int i) { if (uWave[i].w < 0.) return 0.; float x = (acos(clamp(dot(dir, uWave[i].xyz), -1., 1.)) - uWave[i].w) / .028; return exp(-x * x) * uWaveTint[i].a; }`;
+
 // Two small tables hold one entry per country: [red, green, blue, height] and [spotlit, hovered, linked by news flow, 0].
 const PLACE = `
-  precision highp float; precision highp sampler2D;
+  precision highp float; precision highp sampler2D;${WAVES}
   in vec3 position; in vec2 tag;
   uniform mat4 projectionMatrix, viewMatrix;
-  uniform sampler2D uLook, uState; uniform float uRise, uLift;
+  uniform sampler2D uLook, uState; uniform float uRise, uLift, uBreath;
   out vec3 vDir; out vec3 vColor; out float vLevel; out float vHeat; out vec3 vState; flat out float vId;
   void main() {
     ivec2 at = ivec2(int(tag.x + .5), 0);
     vec4 look = texelFetch(uLook, at, 0);
     vState = texelFetch(uState, at, 0).xyz;
     vDir = normalize(position); vColor = look.rgb; vLevel = tag.y; vId = tag.x; vHeat = clamp(look.a / .045, 0., 1.);
-    float top = .004 + uRise * (look.a + .022 * vState.x + .006 * vState.y) + (tag.y > 1.5 ? .004 : 0.) + uLift;
+    float top = .004 + uRise * (look.a * (1. + .4 * uBreath) + .022 * vState.x + .006 * vState.y) + (tag.y > 1.5 ? .004 : 0.) + uLift;
+    for (int i = 0; i < 4; i++) top += .016 * ripple(vDir, i);
     gl_Position = projectionMatrix * viewMatrix * vec4(vDir * (1. + top * min(tag.y, 1.)), 1.);
   }`;
 const LIGHT = `
   precision highp float;
-  uniform vec3 uLight, uFocus, uSun; uniform float uSpot, uReach;
+  uniform vec3 uLight, uFocus, uSun; uniform float uSpot, uReach, uBreath, uDark;${WAVES}
+  vec3 waves(vec3 dir) { vec3 c = vec3(0.); for (int i = 0; i < 4; i++) c += uWaveTint[i].rgb * ripple(dir, i); return c; }
   // Everything outside the pool of light falls into the dark when a country is selected.
   float pool(vec3 dir) { float a = acos(clamp(dot(dir, uFocus), -1., 1.)); return 1. - smoothstep(uReach, uReach * 1.35 + .16, a); }
   float lit(vec3 dir) { return (.82 + .4 * max(dot(dir, uLight), 0.)) * mix(.72, 1.1, smoothstep(-.12, .12, dot(dir, uSun))); } // darker where it is night now`;
@@ -40,14 +47,14 @@ const LAND = `${LIGHT}
   void main() {
     float strata = fract(vLevel * 5.), wall = vLevel >= .999 ? 1. : mix(.38, .74, vLevel) * (strata < .22 ? .6 : 1.); // raised land shows its layers
     float dim = mix(1., mix(mix(.17, .5, pool(vDir)), 1.12, max(vState.x, vState.z * .82)), uSpot);
-    vec3 c = vColor * mix(lit(vDir), 1.12, vHeat * .8) * wall * dim; // tense land glows, even at night
+    vec3 c = vColor * mix(lit(vDir), 1.12, vHeat * .8) * wall * dim * (1. + .22 * vHeat * uBreath) + waves(vDir) * wall * .75; // tense land glows, even at night
     color = vec4(mix(c, vec3(1., .97, .9), .16 * vState.y), 1.);
   }`;
 const BORDER = `${LIGHT}
   in vec3 vDir; in vec3 vColor; in float vLevel; in vec3 vState; uniform vec3 uBorder; out vec4 color;
   void main() {
     float dim = mix(1., mix(.3, .7, pool(vDir)), uSpot);
-    color = vec4(mix(uBorder * dim, vec3(1., .97, .9), max(max(vState.x, vState.y * .8), vState.z * .35)), 1.);
+    color = vec4(mix(uBorder * dim * (1. - .5 * uDark), vec3(1., .97, .9), max(max(vState.x, vState.y * .8), vState.z * .35)), 1.);
   }`;
 const SEA_AT = `
   precision highp float;
@@ -64,14 +71,14 @@ const SEA = `${LIGHT}
     float sun = dot(vDir, uSun), dusk = 1. - smoothstep(0., fwidth(sun) * 1.4, abs(sun)); // the line between day and night
     vec3 c = uSea * (.6 + 1.1 * max(dot(vDir, uLight), 0.)) * mix(.62, 1.1, smoothstep(-.12, .12, sun)) + .035 * lines + uTone * .4 * dusk;
     c = mix(c, c * mix(.35, 1.1, p) + uTone * .22 * p, uSpot);
-    color = vec4(c + uTone * rim * .95 * max(dot(vDir, uLight) + .35, 0.), 1.);
+    color = vec4((c + uTone * rim * .95 * max(dot(vDir, uLight) + .35, 0.)) * (1. - .72 * uDark) + waves(vDir) * .6, 1.);
   }`;
 const HALO = `
-  precision highp float; in vec3 vDir; uniform vec3 uTone, uEye, uLight; out vec4 color;
+  precision highp float; in vec3 vDir; uniform vec3 uTone, uEye, uLight; uniform float uBreath, uDark; out vec4 color;
   void main() {
     vec3 ray = normalize(vDir * 1.16 - uEye);
     float miss = length(uEye - dot(uEye, ray) * ray); // how close this line of sight passes to the centre
-    float a = pow(clamp((1.16 - miss) / .16, 0., 1.), 2.2) * (.14 + .62 * max(dot(vDir, uLight) + .3, 0.));
+    float a = pow(clamp((1.16 - miss) / .16, 0., 1.), 2.2) * (.14 + .62 * max(dot(vDir, uLight) + .3, 0.)) * (1. + .5 * uBreath) * (1. - .5 * uDark);
     color = vec4(uTone * a, a * .6);
   }`;
 // News flow: ribbons that rise off the globe, with light travelling from one country to the other.
@@ -156,7 +163,8 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
   const u = {
     uLook: { value: look }, uState: { value: state }, uRise: { value: still ? 1 : 0 }, uLift: { value: 0 },
     uLight: { value: new Vector3() }, uEye: { value: new Vector3() }, uFocus: { value: new Vector3(0, 0, 1) }, uSun: { value: new Vector3(0, 0, 1) }, uSpot: { value: 0 }, uReach: { value: 0.1 },
-    uSea: { value: rgb(theme.sea) }, uTone: { value: rgb(theme.glow) }, uBorder: { value: rgb(theme.border) },
+    uSea: { value: rgb(theme.sea) }, uTone: { value: rgb(theme.glow) }, uBorder: { value: rgb(theme.border) }, uBreath: { value: 0 }, uDark: { value: 0 },
+    uWave: { value: Array.from({ length: 4 }, () => new Vector4(0, 0, 1, -1)) }, uWaveTint: { value: Array.from({ length: 4 }, () => new Vector4()) },
   };
   const material = (vertexShader, fragmentShader, more = {}) => new RawShaderMaterial({ glslVersion: GLSL3, uniforms: { ...u, ...more.uniforms }, vertexShader, fragmentShader, ...more.options });
   const scene = new Scene(), pickScene = new Scene();
@@ -204,6 +212,8 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
   const speed = { lat: 0, lng: 0 };
   let dTo = null, flight = null, steer = null, spinRate = 1.05, selected = null, hovered = OCEAN, spinning = false, drag = null, spotTo = 0;
   const toneTo = rgb(theme.glow);
+  let breath = 0, inhale = 0, darkTo = 0, nextWave = 0;
+  const waves = Array.from({ length: 4 }, () => null);
 
   // Distances that make the globe, or one country, fit the part of the screen that is free.
   const room = () => Math.min(free.right - free.left, free.bottom - free.top) / H;
@@ -268,6 +278,16 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
       }
     }
     if (u.uRise.value < 1) { u.uRise.value = Math.min(1, u.uRise.value + dt / 1.1); moving = true; }
+    // Breathing rests whenever the spin is paused, so one button stops all of it.
+    if (breath && spinning && !still) { inhale += (dt / breath) * 2 * Math.PI; u.uBreath.value = (1 - Math.cos(inhale)) / 2; moving = true; }
+    else if (u.uBreath.value > 0) { u.uBreath.value = Math.max(0, u.uBreath.value - dt); inhale = 0; moving = true; }
+    waves.forEach((w, i) => {
+      if (!w) return;
+      w.t += dt / 3;
+      if (w.t >= 1) { waves[i] = null; u.uWave.value[i].w = -1; } else { u.uWave.value[i].w = w.reach * (1 - (1 - w.t) ** 1.7); u.uWaveTint.value[i].w = w.strength * (1 - w.t) ** 1.4; }
+      moving = true;
+    });
+    if (Math.abs(darkTo - u.uDark.value) > 0.002) { u.uDark.value += (darkTo - u.uDark.value) * (still ? 1 : 1 - Math.exp(-dt * 2.2)); moving = true; } else u.uDark.value = darkTo;
     if (arcs.visible) { flowing.uTime.value += dt; if (!still) moving = true; }
     const soft = still ? 1 : 1 - Math.exp(-dt * 5), quick = still ? 1 : 1 - Math.exp(-dt * 16);
     // The second channel can move at its own pace: in the state texture it is the pointer's highlight.
@@ -299,7 +319,7 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
     u.uEye.value.copy(camera.position);
     // Where the globe's rim is on screen. The ring hugs it, and leaves when the camera comes close.
     const r = (H / 2) * Math.tan(Math.asin(1 / view.d)) / HALF, near = clamp((view.d / whole() - 0.72) / 0.2, 0, 1);
-    const ring = near * near * (3 - 2 * near);
+    const ring = near * near * (3 - 2 * near) * (1 - u.uDark.value);
     ringing.uDisc.value.set(view.x, -view.y, r); ringing.uRing.value = ring;
     const key = `${view.x.toFixed(1)},${view.y.toFixed(1)},${r.toFixed(1)},${ring.toFixed(2)}`;
     if (key !== lastRim) { lastRim = key; onRim?.({ x: W / 2 + view.x, y: H / 2 + view.y, r, shown: ring }); }
@@ -396,8 +416,8 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
 
   return {
     /** colors: Map of code to { color: '#rrggbb', height: 0..1 }; anything missing keeps the plain land colour. */
-    paint(colors) {
-      const plain = rgb(theme.land);
+    paint(colors, rest = theme.land) {
+      const plain = rgb(rest);
       for (let i = 0; i < 256; i++) {
         const c = colors.get(head.codes[i]), v = c ? rgb(c.color) : plain;
         lookTo.set([v.x, v.y, v.z, c ? 0.06 * c.height : 0], i * 4);
@@ -465,7 +485,19 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
     /** The hand opened: the globe glides on from here. */
     letGo() { steer = null; wake(); },
     /** Where a place is on the canvas, and whether it's on the side facing us. */
-    where(lat, lng) { const p = direction(lat, lng), front = p.dot(camera.position) > 1; p.project(camera); return { x: (p.x + 1) * W / 2, y: (1 - p.y) * H / 2, front }; },
+    where(lat, lng) { const p = direction(lat, lng), front = p.dot(camera.position) > 1, facing = p.dot(camera.position) / view.d; p.project(camera); return { x: (p.x + 1) * W / 2, y: (1 - p.y) * H / 2, front, facing }; },
+    /** Breathes once every so many seconds, while the globe is spinning. 0 stops it. */
+    breathe(seconds) { breath = seconds; wake(); },
+    /** Sends a ring out over land and sea from a place. */
+    ripple(c, hex, { strength = 1, reach = 0.5 } = {}) {
+      if (still) return;
+      const i = nextWave; nextWave = (nextWave + 1) % waves.length;
+      waves[i] = { t: 0, strength, reach };
+      u.uWave.value[i].set(...direction(c.lat, c.lng), 0); u.uWaveTint.value[i].set(...rgb(hex), 0);
+      wake();
+    },
+    /** Turns the lights down, from 0 to 1. The ring goes out with them. */
+    dim(v, now = false) { darkTo = v; if (now) u.uDark.value = v; wake(); },
     /** Lifts the land and the ring for a moment, for music. */
     beat(v) { u.uRise.value = 1 + v; },
     jump(to) { flight = null; Object.assign(view, to); },
