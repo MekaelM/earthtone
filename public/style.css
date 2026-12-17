@@ -333,3 +333,4 @@ dt { font-weight: 600; } dd { color: var(--ink-soft); }
   .brief h2 { font-size: 4.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, .brief, .brief.open { transition: none !important; } }
+.counted { position: fixed; z-index: 60; left: 50%; top: 1.25rem; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); padding: .7rem 1.1rem; border-radius: .75rem; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: .9rem; }

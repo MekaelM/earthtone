@@ -2,6 +2,7 @@ import { createModes } from './modes.js';
 import { createExtras } from './extras.js';
 import { createRadio } from './radio.js';
 import { createOpening } from './opening.js';
+import { count } from './count.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -655,3 +656,8 @@ if (data) {
     $('stageNote').textContent = 'This browser could not draw the 3D globe. The country list still works.';
   }
 }
+
+count((text) => {
+  const note = el('p', { className: 'counted', textContent: text }); note.setAttribute('role', 'status');
+  document.body.append(note); setTimeout(() => note.remove(), 6000);
+});
