@@ -325,8 +325,8 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
     if (key !== lastRim) { lastRim = key; onRim?.({ x: W / 2 + view.x, y: H / 2 + view.y, r, shown: ring }); }
   }
 
-  let frame = 0, last = 0, slow = 0, frames = 0, pace = 1 / 60, owed = 0;
-  function wake() { if (!frame && !manual) { last = 0; owed = 0; frame = requestAnimationFrame(tick); } }
+  let frame = 0, last = 0, slow = 0, frames = 0, pace = 1 / 60, owed = 0, resting = false;
+  function wake() { if (!frame && !manual && !resting) { last = 0; owed = 0; frame = requestAnimationFrame(tick); } }
   function tick(now) {
     const gap = last ? (now - last) / 1000 : 1 / 60;
     last = now;
@@ -341,7 +341,7 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
     // On a slow computer, draw fewer pixels rather than fewer frames.
     if (gap < 0.25) slow = slow * 0.95 + gap * 0.05;
     if (frames % 40 === 0 && slow > 0.024 && sharpness > 1) { sharpness = Math.max(1, sharpness - 0.35); slow = 0; resize(); }
-    frame = moving || drag ? requestAnimationFrame(tick) : 0; // nothing moving: stop drawing altogether
+    frame = (moving || drag) && !resting ? requestAnimationFrame(tick) : 0; // nothing moving, or nobody looking: stop drawing altogether
   }
   function resize() { flowing.uScreen.value.set(W / 2, H / 2); renderer.setPixelRatio(sharpness); renderer.setSize(W, H, false); wake(); }
 
@@ -508,6 +508,8 @@ export function createGlobe(canvas, buffer, { theme, still = false, manual = fal
     },
     close() { renderer.dispose(); renderer.forceContextLoss(); },
     refreshSky() { setSky(); wake(); },
+    /** Stops drawing while the globe is scrolled out of sight, and picks up where it was when it comes back. */
+    rest(on) { resting = on; if (!on) wake(); },
     spin(on, rate = spinRate) { spinning = on; spinRate = rate; wake(); },
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, sharpness, frames, drawing: !!frame, lng: view.lng, lat: view.lat, d: view.d }),
   };
