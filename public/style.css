@@ -24,6 +24,8 @@
 }
 @font-face { font-family: Archivo; src: url(vendor/archivo-latin-ext.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: Archivo; src: url(vendor/archivo-latin.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212; }
+/* Only the letters of the name, so it costs 9 KB. Open Font License: fonts/fraunces-OFL.txt */
+@font-face { font-family: Fraunces; src: url(fonts/fraunces-earthtone.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html { background: var(--night); color: var(--ink); -webkit-text-size-adjust: 100%; }
@@ -39,14 +41,18 @@ h2[tabindex]:focus { outline: none; }
 
 /* Phone first: globe on top, list below, briefing as a sheet. */
 .bar { padding: 1rem 1rem .25rem; display: grid; gap: .75rem; position: relative; z-index: 2; }
-.bar h1 { font-size: 2.75rem; line-height: .95; font-weight: 400; white-space: nowrap; }
-/* The name tightens from calm to tense, letter by letter. */
+.bar h1 { font: 400 2.75rem/.95 Fraunces, Georgia, serif; letter-spacing: -.01em; white-space: nowrap; }
 .bar h1 i { font-style: normal; }
-.bar h1 i:nth-child(1) { font-stretch: 125%; font-weight: 300; } .bar h1 i:nth-child(2) { font-stretch: 121%; font-weight: 340; }
-.bar h1 i:nth-child(3) { font-stretch: 114%; font-weight: 400; } .bar h1 i:nth-child(4) { font-stretch: 106%; font-weight: 470; }
-.bar h1 i:nth-child(5) { font-stretch: 97%; font-weight: 540; } .bar h1 i:nth-child(6) { font-stretch: 88%; font-weight: 620; }
-.bar h1 i:nth-child(7) { font-stretch: 79%; font-weight: 700; } .bar h1 i:nth-child(8) { font-stretch: 70%; font-weight: 780; }
-.bar h1 i:nth-child(9) { font-stretch: 62%; font-weight: 850; }
+/* Calm to tense: soft and light at the start, sharp, dark and a little wonky at the end. */
+.bar h1 i:nth-child(1) { font-weight: 300; font-variation-settings: 'SOFT' 100, 'WONK' 0, 'opsz' 96; }
+.bar h1 i:nth-child(2) { font-weight: 375; font-variation-settings: 'SOFT' 88, 'WONK' 0, 'opsz' 96; }
+.bar h1 i:nth-child(3) { font-weight: 450; font-variation-settings: 'SOFT' 75, 'WONK' 0, 'opsz' 96; }
+.bar h1 i:nth-child(4) { font-weight: 525; font-variation-settings: 'SOFT' 62, 'WONK' 0, 'opsz' 96; }
+.bar h1 i:nth-child(5) { font-weight: 600; font-variation-settings: 'SOFT' 50, 'WONK' 0, 'opsz' 96; }
+.bar h1 i:nth-child(6) { font-weight: 675; font-variation-settings: 'SOFT' 38, 'WONK' 0, 'opsz' 96; }
+.bar h1 i:nth-child(7) { font-weight: 750; font-variation-settings: 'SOFT' 25, 'WONK' 1, 'opsz' 96; }
+.bar h1 i:nth-child(8) { font-weight: 825; font-variation-settings: 'SOFT' 12, 'WONK' 1, 'opsz' 96; }
+.bar h1 i:nth-child(9) { font-weight: 900; font-variation-settings: 'SOFT' 0, 'WONK' 1, 'opsz' 96; }
 .bar p { color: var(--ink-soft); font-size: .9375rem; margin-top: .375rem; }
 .bar-side { display: grid; gap: .25rem; min-width: 0; }
 .modes { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: .25rem; border-radius: 2rem; background: var(--raise); }
