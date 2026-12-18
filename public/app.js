@@ -514,6 +514,8 @@ async function drawGlobe() {
   }
   let first = true;
   new ResizeObserver(() => { if (first) { first = false; return; } arrange(!selected); if (selected) globe.select(selected, color(selected.score), flowing); }).observe($('stage'));
+  // Scrolled down to the lists, nobody can see the globe, so it stops drawing and leaves the phone free to scroll.
+  new IntersectionObserver(([e]) => globe.rest(!e.isIntersecting)).observe($('stage'));
   canvas.classList.add('ready');
   window.globeStats = globe.stats; // handy when checking performance
 }
